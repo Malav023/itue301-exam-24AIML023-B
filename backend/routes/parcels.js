@@ -4,6 +4,8 @@ const Hub = require('../models/Hub');
 const authGuard = require('../middleware/authGuard');
 const authorize = require('../middleware/authorize');
 const validateParcel = require('../middleware/validateParcel');
+const Customer = require('../models/Customer');
+const parcelEvents = require('../events/parcelEvents');
 const charge = require('../utils/charge');
 
 const FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
@@ -19,7 +21,15 @@ router.post('/', authGuard, authorize('customer'), validateParcel, async (req, r
     originHubId, destinationCity: destinationCity.trim(), weightKg, serviceType,
     charge: charge(weightKg, serviceType), // client-sent charge is ignored
   });
+  const customer = await Customer.findById(req.user.id).select('email');
   res.status(201).json({ success: true, parcel });
+  parcelEvents.emit('parcel-booked', { trackingId: parcel.trackingId, destinationCity: parcel.destinationCity, email: customer?.email });
+});
+
+router.get('/', authGuard, authorize('agent'), async (req, res) => {
+  const parcels = await Parcel.find().sort({ createdAt: -1 })
+    .populate('originHubId', 'name city').populate('customerId', 'name email');
+  res.json({ success: true, parcels });
 });
 
 router.get('/my', authGuard, authorize('customer'), async (req, res) => {

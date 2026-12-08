@@ -5,6 +5,8 @@ const mongoose = require('mongoose');
 const requestLogger = require('./middleware/requestLogger');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
+require('./listeners/notificationListener'); // register once at start
+
 const app = express();
 app.use(requestLogger);
 app.use(cors());
